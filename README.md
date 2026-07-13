@@ -8,7 +8,7 @@
 
 - **钉钉 Stream 长连接**：无需公网 IP；默认开启 `keepAlive`、自动重连与连接巡检，网络抖动后自动恢复。
 - **多工作区**：钉钉内 `/workspace` 切换项目；别名持久化在 `data/workspace-aliases.json`，支持 `/workspace add|remove|list|reload`，也支持「切换到 XXXX 项目」等自然语言。
-- **无头 Agent**：`agent -p` + `CURSOR_API_KEY`；默认 `--force`、`--sandbox disabled`，可远程执行 shell / git。
+- **单机器人多 Agent**：默认自动 Codex ↔ Cursor；`/cursor`、`/codex` 指定单 Agent，见 [docs/orchestration.md](docs/orchestration.md)
 - **MCP 按需加载**：默认仅当消息含 pencil / mcp / 原型 等关键词时才 `--approve-mcps`（可在 `.env` 改为每条都启用）。
 - **长任务可观测**：解析 `stream-json`，推送当前步骤（读文件、执行命令等）；滑动空闲超时（有输出自动续期）；卡点告警与心跳；执行中 `/status`、`/cancel` 优先响应、不排队。
 - **长回复**：Markdown 分段发送；超长内容另存工作区 `docs/dingtalk-replies/*.md`，并尝试自动发到钉钉。
@@ -96,7 +96,9 @@ npm run dev
 | 变量 | 说明 |
 |------|------|
 | `DINGTALK_CLIENT_ID` / `DINGTALK_CLIENT_SECRET` | 钉钉应用凭证 |
-| `CURSOR_API_KEY` | Cursor User API Key（无头模式必填） |
+| `CURSOR_API_KEY` | Cursor User API Key（dual 模式必填） |
+| Codex 认证 | **ChatGPT 套餐**：本机 `codex login`；可选 `OPENAI_API_KEY`（API 计费） |
+| `CODEX_BIN` / `CODEX_SANDBOX` | Codex 可执行文件与沙箱级别 |
 | `CURSOR_WORKSPACE` | 默认工作区；也可用 `/workspace` 在钉钉里随时切换 |
 | `WORKSPACE_ALLOWED_ROOTS` | 可选，限制可切换的目录范围 |
 | `AGENT_TIMEOUT_MS` | 滑动模式下为「最长空闲时间」；有 Agent 输出则续期 |
@@ -113,7 +115,10 @@ npm run dev
 
 | 指令 | 说明 |
 |------|------|
-| 普通文本 | 发给 Cursor Agent 执行 |
+| 普通文本 | @ 本机器人 发任务 |
+| `/run reset` | 重置本轮 RUN.md 清单 |
+| `/plan` | 查看/更新共享计划 |
+| `/runlog` | 查看协作执行日志 |
 | `/workspace` | 查看 / 切换工作区，管理别名 |
 | `/file` / `/send` | 发送工作区内的文件到钉钉 |
 | `/new` | 新建 Cursor 对话（保留工作区） |

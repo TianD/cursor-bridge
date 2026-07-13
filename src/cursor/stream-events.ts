@@ -209,7 +209,7 @@ export function handleStreamJsonLine(
 
   if (line.type === "assistant") {
     if (shouldSkipAssistantDelta(line)) {
-      return { textDelta: "", chatId, isStreamEvent: true };
+      return null;
     }
     const delta = extractTextFromLine(line);
     return {

@@ -1,28 +1,14 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import type { AppConfig } from "../config.js";
+import type { AgentRunOptions, AgentRunResult } from "../agent/types.js";
+import { killProcess } from "../agent/process.js";
+import { AGENT_STALL_EXIT_CODE } from "../agent/stall.js";
 import { createAgentTimeoutController } from "./agent-timeout.js";
 import { agentExtraArgs, agentHeadlessFlags, buildAgentEnv } from "./env.js";
 import {
   type AgentTaskActivity,
   handleStreamJsonLine,
 } from "./stream-events.js";
-
-export interface AgentRunOptions {
-  prompt: string;
-  workspace: string;
-  chatId?: string;
-  /** 为 true 时附加 --approve-mcps（由桥接按提示词推断，非每条消息默认开启） */
-  approveMcps?: boolean;
-  onPartial?: (accumulated: string) => void;
-  onActivity?: (activity: AgentTaskActivity) => void;
-  onProcess?: (proc: ChildProcess) => void;
-}
-
-export interface AgentRunResult {
-  text: string;
-  chatId?: string;
-  exitCode: number | null;
-}
 
 const CHAT_ID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,16 +19,6 @@ function findChatIdInOutput(text: string): string | undefined {
     if (CHAT_ID_RE.test(id)) return id;
   }
   return undefined;
-}
-
-function killProcess(proc: ChildProcess): void {
-  if (proc.exitCode !== null || proc.killed) return;
-  proc.kill("SIGTERM");
-  setTimeout(() => {
-    if (proc.exitCode === null && !proc.killed) {
-      proc.kill("SIGKILL");
-    }
-  }, 3000).unref();
 }
 
 export async function createAgentChat(
@@ -145,6 +121,7 @@ export async function runCursorAgent(
     const proc = spawn(config.CURSOR_AGENT_BIN, args, {
       cwd: options.workspace,
       env: buildAgentEnv(config),
+      stdio: ["ignore", "pipe", "pipe"],
     });
 
     options.onProcess?.(proc);
@@ -195,27 +172,41 @@ export async function runCursorAgent(
       config,
       startedAt,
       (reason) => {
-        fail(new Error(`${reason} 可发送 /cancel 后重试。`));
+        if (settled) return;
+        settled = true;
+        timeoutCtrl.dispose();
+        killProcess(proc);
+        const partial = accumulated.trim();
+        resolve({
+          text: partial ? `${partial}\n\n[${reason}]` : reason,
+          chatId: resolvedChatId,
+          exitCode: AGENT_STALL_EXIT_CODE,
+        });
       },
     );
+
+    const touchProgress = () => timeoutCtrl.touch();
 
     const flushLine = (line: string) => {
       const handled = handleStreamJsonLine(line);
       if (!handled) return;
 
       if (handled.chatId) resolvedChatId = handled.chatId;
-      if (handled.isStreamEvent) timeoutCtrl.touch();
 
       if (handled.activity) {
         emitActivity(handled.activity);
-      } else if (handled.isStreamEvent) {
-        activity = { ...activity, lastEventAt: Date.now(), eventCount: activity.eventCount + 1 };
-        options.onActivity?.({ ...activity });
+        if (
+          handled.activity.phase === "tool" ||
+          handled.activity.phase === "done"
+        ) {
+          touchProgress();
+        }
       }
 
       if (handled.textDelta) {
         accumulated += handled.textDelta;
         options.onPartial?.(accumulated);
+        touchProgress();
       }
     };
 
@@ -228,7 +219,6 @@ export async function runCursorAgent(
 
     proc.stderr.on("data", (chunk: Buffer) => {
       stderr += chunk.toString("utf8");
-      timeoutCtrl.touch();
     });
 
     proc.on("error", (err) => fail(err));
@@ -249,5 +239,4 @@ export async function runCursorAgent(
   });
 }
 
-export { killProcess };
 export type { AgentTaskActivity } from "./stream-events.js";

@@ -7,9 +7,15 @@
 | 指令 | 别名 | 说明 |
 |------|------|------|
 | `/help` | `/h` | 显示内置帮助（与本文档摘要一致） |
+| `/cursor` | — | 仅用 Cursor 执行：`/cursor <任务>` |
+| `/codex` | — | 仅用 Codex 执行：`/codex <任务>` |
+| `/confirm` | — | 确认待执行的大任务计划 |
+| `/plan` | — | 查看 / 更新 `docs/agent/PLAN.md`（长期目标） |
+| `/run` | — | 查看 `RUN.md`；`/run reset` 重置本轮清单 |
+| `/runlog` | — | 查看 `docs/agent/RUNLOG.md` |
 | `/workspace` | `/ws` | 查看或切换工作区，见 [workspace.md](workspace.md) |
-| `/status` | — | 查看当前工作区、执行状态、Cursor 会话 ID、项目别名 |
-| `/new` | — | 新建 Cursor 对话（清空上下文，**不**改变工作区） |
+| `/status` | — | 查看工作区、双后端 thread、执行状态 |
+| `/new` | — | 清空 Agent 对话 thread（dual 清 Cursor+Codex） |
 | `/cancel` | `/stop` | 取消正在执行的 Agent 任务 |
 
 ## `/help`
@@ -26,6 +32,40 @@
 
 ---
 
+## `/confirm`
+
+**用法**
+
+```
+/confirm
+```
+
+**效果**
+
+- 确认当前会话中**待执行**的大任务计划（见 [reliability.md](reliability.md)）
+- 也可直接回复「确认」
+
+---
+
+## `/cursor` 与 `/codex`
+
+**用法**
+
+```
+/cursor 给 README 补充安装说明
+/codex 分析项目架构并列出重构建议
+/cursor
+/codex
+```
+
+**效果**
+
+- 带任务描述：仅调用指定 Agent，**不**走自动编排
+- 无任务描述：显示用法说明
+- 直接发消息（不带前缀）：桥接自动 Codex ↔ Cursor 协作
+
+---
+
 ## `/status`
 
 **用法**
@@ -38,11 +78,9 @@
 
 - 当前工作区路径
 - 状态：空闲 / 执行中（含已运行时长）
-- 执行中时：当前任务内容摘要（前 60 字）
-- Cursor 会话 ID（`chatId`）
-- 默认工作区（`.env` 中 `CURSOR_WORKSPACE`）
-- 已配置的 `WORKSPACE_ALIASES` 列表
-- 钉钉会话 ID、单聊/群聊
+- Cursor / Codex 会话 ID 与认证状态
+- 编排：交接上限、调用上限
+- 指定 Agent：`/cursor` · `/codex`
 
 **示例**
 
@@ -63,8 +101,8 @@
 **效果**
 
 - 取消当前正在执行的任务（若有）
-- 清空当前钉钉会话对应的 Cursor `chatId`
-- **不**修改工作区路径
+- dual：清空 Cursor + Codex thread
+- **不**修改工作区、`PLAN.md`；不自动重置 `RUN.md`（可用 `/run reset`）
 
 **适用场景**
 
@@ -73,6 +111,20 @@
 
 **注意**  
 下次发普通消息时会自动 `create-chat` 创建新会话。
+
+---
+
+## `/plan`、`/run` 与 `/runlog`
+
+跨 Cursor/Codex 共享。详见 [agent-collaboration.md](agent-collaboration.md)。
+
+```
+/plan                    # 查看 docs/agent/PLAN.md（长期目标）
+/plan set 新目标…        # 更新 PLAN
+/run                     # 查看 RUN.md
+/run reset 新任务描述    # 重置本轮 RUN.md
+/runlog                  # 查看 RUNLOG.md
+```
 
 ---
 

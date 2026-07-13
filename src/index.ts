@@ -1,58 +1,65 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { bootstrapEnv } from "./bootstrap-env.js";
 import { loadConfig } from "./config.js";
-import { hasAgentAuth } from "./cursor/env.js";
+import { backendLabel, hasBackendAuth } from "./agent/index.js";
+import { codexAuthLabel, getCodexAuthInfo } from "./codex/env.js";
 import { startDingTalkStream } from "./dingtalk/stream.js";
 import { MessageHandler } from "./handler.js";
 import { SessionManager } from "./session/manager.js";
 import { WorkspaceAliasStore } from "./workspace/alias-store.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = path.join(__dirname, "..", "data");
+const PROJECT_ROOT = path.join(__dirname, "..");
 
 async function main(): Promise<void> {
+  const envBoot = bootstrapEnv(PROJECT_ROOT);
   const config = loadConfig();
-  const sessions = new SessionManager(DATA_DIR);
+  const dataDir = path.isAbsolute(config.bridgeDataDir)
+    ? config.bridgeDataDir
+    : path.join(PROJECT_ROOT, config.bridgeDataDir);
+
+  const sessions = new SessionManager(dataDir);
   await sessions.load();
 
-  const aliases = new WorkspaceAliasStore(DATA_DIR);
+  const aliases = new WorkspaceAliasStore(dataDir);
   await aliases.load(config.workspaceAliases);
 
-  console.log("cursor-bridge-dingding 启动");
-  console.log(`  默认工作区: ${config.defaultWorkspace}`);
-  console.log(`  项目别名: ${aliases.getAll().size} 个（data/workspace-aliases.json）`);
-  if (config.allowedWorkspaceRoots?.length) {
-    console.log(`  允许根目录: ${config.allowedWorkspaceRoots.join(", ")}`);
-  }
-  console.log(`  Agent 命令: ${config.CURSOR_AGENT_BIN}`);
+  const cursorOk = hasBackendAuth(config, "cursor");
+  const codexOk = hasBackendAuth(config, "codex");
+  const codexAuth = getCodexAuthInfo(config);
 
-  if (!hasAgentAuth(config)) {
+  console.log("cursor-bridge-dingding 启动");
+  if (envBoot.loadedFiles.length > 0) {
+    console.log(`  环境配置: ${envBoot.loadedFiles.join(" + ")}`);
+  }
+  console.log(
+    `  协作: Codex+Cursor 自动编排（交接上限 ${config.AGENT_ORCHESTRATION_MAX_HANDOFFS}；/cursor /codex 指定单 Agent）`,
+  );
+  console.log(`  数据目录: ${dataDir}`);
+  console.log(`  默认工作区: ${config.defaultWorkspace}`);
+  console.log(`  Cursor (${config.CURSOR_AGENT_BIN}): ${cursorOk ? "API Key 已配置" : "未配置"}`);
+  console.log(
+    `  Codex (${config.CODEX_BIN}): ${codexOk ? codexAuthLabel(codexAuth) : "未登录"}`,
+  );
+
+  if (!cursorOk || !codexOk) {
+    console.warn(
+      "\n警告: 自动协作需要 Cursor 与 Codex 同时可用；可发 /cursor 或 /codex 指定已配置的 Agent。\n",
+    );
+  }
+
+  if (!cursorOk && !codexOk) {
     console.error(
-      "\n错误: 未配置 CURSOR_API_KEY。\n" +
-        "  agent -p 无头模式不支持仅靠 agent login。\n" +
-        "  请在 .env 中设置 CURSOR_API_KEY（获取: https://cursor.com/dashboard/integrations）\n",
+      "\n错误: Cursor 与 Codex 均未配置认证，至少配置其一。\n",
     );
     process.exit(1);
   }
-  console.log("  Cursor API Key: 已配置");
-  console.log(
-    `  Agent 无头: force=${config.CURSOR_AGENT_FORCE}, sandboxDisabled=${config.CURSOR_AGENT_SANDBOX_DISABLED}, mcp=${config.CURSOR_AGENT_APPROVE_MCPS ? "always" : "auto"}`,
-  );
 
   const handler = new MessageHandler(config, sessions, aliases);
-  const stream = startDingTalkStream(config, handler);
+  startDingTalkStream(config, handler);
 
-  console.log(
-    `  钉钉连接: keepAlive=${config.DINGTALK_KEEP_ALIVE}, autoReconnect=${config.DINGTALK_AUTO_RECONNECT}, watch=${config.DINGTALK_CONNECTION_WATCH_MS}ms`,
-  );
-
-  const shutdown = () => {
-    console.log("\n正在关闭…");
-    stream.stop();
-    stream.client.disconnect();
-    process.exit(0);
-  };
-
+  const shutdown = () => process.exit(0);
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
 }

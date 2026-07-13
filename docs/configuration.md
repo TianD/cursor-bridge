@@ -32,6 +32,34 @@
 
 别名运行时管理：`/workspace add`、`/workspace remove`、`/workspace list`（无需停服）。
 
+## Agent 编排（单机器人，默认）
+
+| 变量 | 说明 | 默认 |
+|------|------|------|
+| `AGENT_ORCHESTRATION_MAX_HANDOFFS` | 单任务内 Agent 交接次数上限 | `1` |
+| `AGENT_ORCHESTRATION_MAX_RUNS` | 单任务 Agent 调用次数安全上限 | `8` |
+| `AGENT_ORCHESTRATION_TASK_MAX_MS` | 整任务时长上限（毫秒）；`0` 不限制 | `0` |
+| `AGENT_GIT_SNAPSHOT` | 任务前 `git stash create` 快照 | `true` |
+| `AGENT_PLAN_CONFIRM_MIN_CHARS` | 超过该长度需用户确认后执行；`0` 关闭 | `200` |
+| `AGENT_QUALITY_GATE` | 校验 done 摘要是否含验证结果 | `true` |
+| `AGENT_STALL_TAKEOVER` | 看门狗 kill 后由另一 Agent 接管 | `true` |
+| `BRIDGE_DATA_DIR` | sessions 等数据目录 | `data` |
+| `AGENT_INJECT_SHARED_CONTEXT` | 任务前注入 PLAN + RUN | `true` |
+| `AGENT_SHARED_CONTEXT_MAX_CHARS` | 共享文档注入上限（字符） | `4000` |
+
+详见 [orchestration.md](orchestration.md) 与 [可靠交付](reliability.md)。
+
+## Codex
+
+| 变量 | 说明 | 默认 |
+|------|------|------|
+| `CODEX_BIN` | Codex 可执行文件 | `codex` |
+| `CODEX_SANDBOX` | `read-only` / `workspace-write` / `danger-full-access` | `workspace-write` |
+| `CODEX_MODEL` | 指定模型 | Codex 默认 |
+| `CODEX_SKIP_GIT_REPO_CHECK` | 允许在非 Git / 未信任目录运行（钉钉遥控默认 `true`） | `true` |
+
+**Codex 套餐用户**：在运行桥接的 Windows/Mac 本机执行一次 `codex login`（或 `codex login --device-auth`），登录信息缓存在 `~/.codex/`。
+
 ## Agent 行为
 
 | 变量 | 说明 | 默认 |
@@ -92,3 +120,13 @@ AGENT_HEARTBEAT_INTERVAL_MS=120000
 | `DEBUG` | `1` 或 `true` 时输出详细日志 |
 
 修改 `.env` 后需重启：`npm run dev`。
+
+## 可选：覆盖配置
+
+本地临时覆盖（不修改 `.env`）：
+
+```bash
+npm run dev -- --env-file .env.local
+```
+
+或通过环境变量 `BRIDGE_ENV_FILE=.env.local npm run dev`。
