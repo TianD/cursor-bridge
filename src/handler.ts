@@ -974,11 +974,15 @@ export class MessageHandler {
         },
         onStepResult: async (brief, progressText) => {
           if (this.wasCancelled(msg.conversationId)) return;
+          // done 步只发极简确认，完整答复在最终回复；避免清单刷屏
+          const isDoneBrief = /答复见下一条/.test(brief);
           try {
             await sendMarkdown(
               msg.sessionWebhook,
               "步骤结果",
-              `✅ **步骤完成**\n\n${brief}\n\n---\n\n${progressText}`,
+              isDoneBrief
+                ? `✅ ${brief}`
+                : `✅ **步骤完成**\n\n${brief}\n\n---\n\n${progressText}`,
               this.config.MAX_REPLY_CHARS,
             );
           } catch {
@@ -1028,7 +1032,7 @@ export class MessageHandler {
       await sendLongMarkdown({
         sessionWebhook: msg.sessionWebhook,
         title: "多 Agent 回复",
-        preamble: `**${status}** · ${outcome.stepCount} 步 · 耗时 ${elapsed} · \`${workspace}\``,
+        preamble: `**${status}** · 耗时 ${elapsed} · \`${workspace}\``,
         body,
         maxCharsPerMessage: this.config.MAX_REPLY_CHARS,
         chunkDelayMs: this.config.REPLY_CHUNK_DELAY_MS,

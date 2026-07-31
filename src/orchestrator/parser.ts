@@ -35,6 +35,9 @@ export function parseAgentBridgeDirective(
     } else {
       directive.summary =
         typeof raw.summary === "string" ? raw.summary.trim() : undefined;
+      if (typeof raw.verification === "string" && raw.verification.trim()) {
+        directive.verification = raw.verification.trim();
+      }
     }
 
     if (typeof raw.update_plan === "string" && raw.update_plan.trim()) {

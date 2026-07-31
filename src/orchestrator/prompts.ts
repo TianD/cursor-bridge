@@ -22,7 +22,7 @@ export const BRIDGE_PROTOCOL = `
 任务完成、可直接回复用户：
 
 \`\`\`agent-bridge
-{"action":"done","summary":"给用户的摘要","update_plan":"- [x] 最后一项"}
+{"action":"done","summary":"给用户的完整答复（以回答用户问题为主）","verification":"build：未运行：方案讨论\\nlint：未运行\\ntest：未运行","update_plan":"- [x] 最后一项"}
 \`\`\`
 
 ## 规则
@@ -38,24 +38,25 @@ export const BRIDGE_PROTOCOL = `
 - 每完成一个原子步骤，立即用 \`update_plan\` 把对应项改为 \`- [x]\`
 - 拆分新步骤时，新增 \`- [ ] 未完成项\`，**禁止把已 \`[x]\` 的回退为 \`[ ]\`**
 
-## 质量门（done 前必须自检）
+## done 时 summary / verification（重要）
 
-\`action=done\` 的 \`summary\` **必须**附验证结果，格式：
+\`summary\` **就是给用户看的最终回复**，必须：
+- **以回答用户问题为主**，写完整结论、建议与必要说明
+- **不要**写成执行报告（不要堆「本轮进展 / 任务清单 / 步骤完成」）
+- **不要**把 build/lint/test 清单塞进 summary
+
+\`verification\`（可选）给桥接质量门看，用户默认看不到，格式示例：
 
 \`\`\`
-✅ 完成：<一句话结论>
-
-验证：
-- build：<命令> → <通过/失败/未运行（说明原因）>
-- lint：<命令> → <通过/失败/未运行>
-- test：<命令> → <通过/失败/未运行，附关键用例数>
-
-变更摘要：<改了哪些文件/模块>
-未完成：<如有遗留项；否则写「无」>
+build：npm run build → 通过 / 未运行：本轮为方案讨论
+lint：未运行：无代码变更
+test：未运行：无测试变更
+变更：docs/agent/RUN.md
 \`\`\`
 
-- 如果项目无对应脚本，写「未运行：项目无此脚本」即可，不要造假
-- build/test 失败时**不要** \`action=done\`；改为 \`delegate\` 让另一 Agent 修，或在 summary 中如实标注后 done
+- 纯讨论 / 问答：verification 可写「未运行：方案讨论，无代码变更」
+- 有代码改动：如实填 build/lint/test；失败时不要假装通过
+- build/test 失败时**不要** \`action=done\`；改为 \`delegate\` 让另一 Agent 修，或在 verification 中如实标注后 done
 
 ## 退出码
 
@@ -148,7 +149,7 @@ export function takeoverPrompt(
 请：
 1. 先读 \`docs/agent/RUN.md\` 看哪些项已完成，**跳过 [x]**
 2. 继续未完成部分，不要重做已完成项
-3. 完成后 \`action=done\` 并附质量门验证
+3. 完成后 \`action=done\`：summary 写给用户的完整答复，verification 写自检结果
 
 ---
 原始任务：${userTask}
@@ -170,8 +171,9 @@ ${list}
 
 请：
 1. 补跑缺失的 build/lint/test（或如实写「未运行：原因」）
-2. 按质量门格式重写 summary
-3. 再次 \`action=done\`
+2. 把**给用户的完整答复**写进 summary（不要写成执行报告）
+3. 把验证信息写进 verification 字段
+4. 再次 \`action=done\`
 
 你之前的 summary（供参考）：
 ---

@@ -1,10 +1,10 @@
 import type { AgentBackend } from "../agent/types.js";
 import { backendLabel } from "../agent/types.js";
-import type { PlanSections } from "../workspace/agent-docs.js";
 import { extractPlanSections } from "../workspace/agent-docs.js";
 import { stripAgentBridgeBlock } from "./parser.js";
 import type { AgentBridgeDirective, OrchestrationStepResult } from "./types.js";
 import { stripTransientCodexLines } from "../codex/transient.js";
+import { pickUserFacingDoneText } from "./quality-gate.js";
 
 export function formatTaskPlanBrief(
   run: string | null,
@@ -44,8 +44,9 @@ export function summarizeStepOutput(
   const d = step.directive;
   const body = normalizeStepText(step.text);
 
-  if (d?.action === "done" && d.summary?.trim()) {
-    return d.summary.trim().slice(0, maxChars);
+  if (d?.action === "done") {
+    const answer = pickUserFacingDoneText(d.summary, body);
+    return answer.slice(0, maxChars);
   }
 
   if (d?.action === "delegate") {
@@ -73,7 +74,10 @@ function formatChecklistDelta(updatePlan?: string): string | null {
     .map((l) => l.trim())
     .filter((l) => /^-\s*\[[ xX]\]/.test(l));
   if (lines.length === 0) return null;
-  return ["**本轮进展**", ...lines].join("\n");
+  // 交接中才展示进展；完成态由最终回复承载答案，避免清单刷屏
+  return lines.length <= 4
+    ? lines.map((l) => `· ${l.replace(/^-\s*/, "")}`).join("\n")
+    : `· 已更新 ${lines.length} 项清单`;
 }
 
 function stepStatusLabel(directive?: AgentBridgeDirective | null): string {
@@ -83,13 +87,22 @@ function stepStatusLabel(directive?: AgentBridgeDirective | null): string {
   return "完成";
 }
 
+/**
+ * 步骤完成推送。
+ * - done：极简（最终答复会另发），避免把执行清单当「答案」刷屏
+ * - delegate：保留交接要点
+ */
 export function formatStepCompleteBrief(
   step: OrchestrationStepResult,
-  run: string | null,
+  _run: string | null,
   summaryMaxChars: number,
 ): string {
-  const { checklist } = extractPlanSections(run);
   const status = stepStatusLabel(step.directive);
+
+  if (step.directive?.action === "done") {
+    return `**步骤 ${step.step}** · ${backendLabel(step.backend)}（${step.role}）· ${status}\n答复见下一条。`;
+  }
+
   const parts: string[] = [
     `**步骤 ${step.step}** · ${backendLabel(step.backend)}（${step.role}）· ${status}`,
     ``,
@@ -98,10 +111,6 @@ export function formatStepCompleteBrief(
 
   const planDelta = formatChecklistDelta(step.directive?.update_plan);
   if (planDelta) parts.push(``, planDelta);
-
-  if (checklist.length > 0) {
-    parts.push(``, `**本轮任务清单**`, ...checklist);
-  }
 
   return parts.join("\n");
 }

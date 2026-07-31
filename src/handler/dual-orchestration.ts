@@ -295,13 +295,8 @@ export async function executeDualOrchestration(
     `任务结束 success=${result.success} steps=${result.steps.length}`,
   );
 
-  const stepSummary =
-    result.steps.length > 0
-      ? `\n\n---\n${formatStepsProgress(result.steps)}`
-      : "";
-
   return {
-    finalText: result.finalText + stepSummary,
+    finalText: result.finalText,
     success: result.success,
     stepCount: result.steps.length,
   };

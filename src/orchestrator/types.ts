@@ -7,7 +7,10 @@ export interface AgentBridgeDirective {
   next?: AgentBackend;
   task?: string;
   update_plan?: string;
+  /** 给用户的完整答复（以回答问题为主，不要写成执行报告） */
   summary?: string;
+  /** 可选：build/lint/test 等工程自检，仅供桥接质量门，默认不展示给用户 */
+  verification?: string;
   reason?: string;
 }
 

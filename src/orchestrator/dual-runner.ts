@@ -27,6 +27,7 @@ import {
   qualityRetryPrompt,
 } from "./prompts.js";
 import {
+  pickUserFacingDoneText,
   qualityGateFootnote,
   validateDoneQuality,
 } from "./quality-gate.js";
@@ -71,16 +72,17 @@ function buildFinalText(
   if (!last) return "(无输出)";
 
   const directive = last.directive;
-  if (directive?.action === "done" && directive.summary) {
+  const cleaned = normalizeStepText(last.text);
+
+  if (directive?.action === "done") {
     return appendFootnotes(
-      directive.summary,
+      pickUserFacingDoneText(directive.summary, cleaned || last.text),
       streamDisconnectRecovered,
       stallRecovered,
       extraFootnote,
     );
   }
 
-  const cleaned = normalizeStepText(last.text);
   if (cleaned) {
     return appendFootnotes(
       cleaned,
@@ -287,7 +289,10 @@ export async function runDualOrchestration(
 
     if (directive?.action === "done") {
       if (config.AGENT_QUALITY_GATE) {
-        const q = validateDoneQuality(directive.summary);
+        const q = validateDoneQuality(
+          directive.summary,
+          directive.verification,
+        );
         if (!q.pass) {
           if (!qualityRetriedSteps.has(step)) {
             qualityRetriedSteps.add(step);
