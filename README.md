@@ -12,7 +12,7 @@
 - **MCP 按需加载**：默认仅当消息含 pencil / mcp / 原型 等关键词时才 `--approve-mcps`（可在 `.env` 改为每条都启用）。
 - **长任务可观测**：解析 `stream-json`，推送当前步骤（读文件、执行命令等）；滑动空闲超时（有输出自动续期）；卡点告警与心跳；执行中 `/status`、`/cancel` 优先响应、不排队。
 - **长回复**：Markdown 分段发送；超长内容另存工作区 `docs/dingtalk-replies/*.md`，并尝试自动发到钉钉。
-- **发文件到钉钉**：`/file` / `/send` 发送工作区内的文档、图片、视频（单文件 ≤10MB，走 media 上传 + sessionWebhook）。
+- **发文件到钉钉**：`/file` / `/send` 发送工作区内的文档、图片、视频（单文件 ≤10MB）。优先走钉盘群文件（可在线预览），失败回退机器人附件。
 - **消息兼容**：支持 Windows 钉钉 `richText` 长消息；简单寒暄（如「你好」）秒回、不走 Agent。
 
 ## 架构
@@ -105,6 +105,7 @@ npm run dev
 | `AGENT_TIMEOUT_SLIDE` | 默认 `true`；关闭则按总时长硬超时 |
 | `AGENT_STALL_WARN_MS` | 无输出超过该时长则钉钉告警可能卡点 |
 | `DINGTALK_SEND_FILES` | 是否启用 `/file` 发文件（默认开启） |
+| `DINGTALK_SEND_VIA_DRIVE` | 优先钉盘群文件发送（可在线预览，默认开启） |
 | `ALLOWED_SENDER_IDS` / `ALLOWED_STAFF_IDS` | 可选，限制可用用户 |
 
 运行时数据（**勿提交 Git**）：`.env`、`data/sessions.json`、`data/workspace-aliases.json`。
@@ -159,8 +160,9 @@ npm run dev
 2. **收不到消息** → 确认机器人为 Stream 模式、已发布；群聊需 @ 机器人；查看连接日志或调 `DEBUG=1`。
 3. **Windows 长消息无回复** → 粘贴时选「纯文本」，或依赖桥接对 `richText` 的解析（已内置）。
 4. **长任务超时** → 默认滑动空闲超时，有输出会续期；可发 `/status` 看卡在哪一步，或拆成多步发送。
-5. **发文件失败** → 单文件 ≤10MB；确认 `DINGTALK_SEND_FILES=true` 且应用有 media 上传权限。
-6. **钉钉限流** → 调大 `PROGRESS_UPDATE_INTERVAL_MS`，避免频繁进度推送。
+5. **发文件失败** → 单文件 ≤10MB；确认 `DINGTALK_SEND_FILES=true`。
+6. **文件只能下载不能预览** → 确认 `DINGTALK_SEND_VIA_DRIVE=true`，并在钉钉开发者后台为应用开通：通讯录读、群文件空间读、群文件发送、企业存储上传/写权限；成功时回复会带「群文件，可在线预览」。若仍回退附件，查看日志 `[dingtalk] 钉盘发送文件失败`。
+7. **钉钉限流** → 调大 `PROGRESS_UPDATE_INTERVAL_MS`，避免频繁进度推送。
 
 ## License
 

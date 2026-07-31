@@ -5,6 +5,7 @@ import {
   assertWorkspaceAllowed,
   resolveWorkspacePath,
 } from "../workspace/resolver.js";
+import { sendFileViaDrive } from "./drive.js";
 import {
   detectMediaKind,
   formatFileSize,
@@ -13,12 +14,21 @@ import {
   type DingTalkMediaKind,
 } from "./media.js";
 
+export interface SendFileConversationContext {
+  /** 钉钉会话 openConversationId（机器人回调里的 conversationId） */
+  openConversationId: string;
+  /** 发送者 staffId（userid），用于换取 unionId 操作钉盘 */
+  senderStaffId?: string;
+}
+
 export interface SendWorkspaceFileResult {
   sent: boolean;
   absPath: string;
   filename: string;
   kind: DingTalkMediaKind;
   sizeBytes: number;
+  /** drive=钉盘群文件（可预览）；webhook=机器人附件（部分格式仅可下载） */
+  via?: "drive" | "webhook";
   skippedReason?: string;
 }
 
@@ -45,12 +55,17 @@ export function resolveWorkspaceFilePath(
   return resolved;
 }
 
-/** 上传并通过 sessionWebhook 发送工作区内的文件 */
+/**
+ * 发送工作区内的文件到钉钉会话。
+ * 优先走钉盘群文件（与手动上传同链路，支持在线预览）；
+ * 失败或缺少会话上下文时回退为机器人附件（sessionWebhook file 消息）。
+ */
 export async function sendWorkspaceFile(
   config: AppConfig,
   sessionWebhook: string,
   workspace: string,
   inputPath: string,
+  conversation?: SendFileConversationContext,
 ): Promise<SendWorkspaceFileResult> {
   if (!config.DINGTALK_SEND_FILES) {
     const absPath = resolveWorkspaceFilePath(
@@ -88,10 +103,32 @@ export async function sendWorkspaceFile(
     };
   }
 
+  // 优先钉盘群文件：与手动上传同链路，钉钉内可在线预览
+  if (
+    config.DINGTALK_SEND_VIA_DRIVE &&
+    conversation?.senderStaffId &&
+    conversation.openConversationId
+  ) {
+    try {
+      await sendFileViaDrive(
+        config,
+        absPath,
+        conversation.openConversationId,
+        conversation.senderStaffId,
+      );
+      return { sent: true, absPath, filename, kind, sizeBytes, via: "drive" };
+    } catch (err) {
+      console.error(
+        "[dingtalk] 钉盘发送文件失败，回退为机器人附件",
+        err instanceof Error ? err.message : err,
+      );
+    }
+  }
+
   const mediaId = await uploadDingTalkMedia(config, absPath, kind);
   await sendMediaViaSessionWebhook(sessionWebhook, kind, mediaId, absPath);
 
-  return { sent: true, absPath, filename, kind, sizeBytes };
+  return { sent: true, absPath, filename, kind, sizeBytes, via: "webhook" };
 }
 
 export function describeSendFileResult(result: SendWorkspaceFileResult): string {
@@ -102,7 +139,8 @@ export function describeSendFileResult(result: SendWorkspaceFileResult): string 
         : result.kind === "image"
           ? "图片"
           : "文件";
-    return `📎 已发送${kindLabel}：${result.filename}（${formatFileSize(result.sizeBytes)}）`;
+    const viaNote = result.via === "drive" ? "（群文件，可在线预览）" : "";
+    return `📎 已发送${kindLabel}：${result.filename}（${formatFileSize(result.sizeBytes)}）${viaNote}`;
   }
   return `未能发送文件：${result.skippedReason ?? "未知原因"}\n路径：\`${result.filename}\`（${formatFileSize(result.sizeBytes)}）`;
 }

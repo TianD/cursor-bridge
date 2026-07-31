@@ -22,7 +22,6 @@ const VIDEO_EXT = new Set([
   ".webm",
   ".m4v",
 ]);
-
 export function detectMediaKind(filename: string): DingTalkMediaKind {
   const ext = path.extname(filename).toLowerCase();
   if (IMAGE_EXT.has(ext)) return "image";

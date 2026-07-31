@@ -608,7 +608,7 @@ export class MessageHandler {
     if (!fileArg) {
       await sendText(
         msg.sessionWebhook,
-        "用法：/file <路径>\n示例：\n/file docs/dingtalk-replies/reply-20260101-120000.md\n/file demo.mp4\n\n路径相对当前工作区；单文件 ≤10MB（可在 .env 调整 DINGTALK_FILE_MAX_BYTES）。",
+        "用法：/file <路径>\n示例：\n/file docs/dingtalk-replies/reply-20260101-120000.md\n/file demo.mp4\n\n路径相对当前工作区；单文件 ≤10MB。\n优先以群文件发送（可在线预览），失败则回退为机器人附件。",
         this.config.MAX_REPLY_CHARS,
       );
       return;
@@ -621,6 +621,10 @@ export class MessageHandler {
         msg.sessionWebhook,
         ws,
         fileArg,
+        {
+          openConversationId: msg.conversationId,
+          senderStaffId: msg.senderStaffId,
+        },
       );
       await sendText(
         msg.sessionWebhook,
@@ -1475,6 +1479,10 @@ export class MessageHandler {
             msg.sessionWebhook,
             finalWorkspace,
             savedFileRelPath,
+            {
+              openConversationId: msg.conversationId,
+              senderStaffId: msg.senderStaffId,
+            },
           );
           if (fileResult.sent) {
             await sendText(

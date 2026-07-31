@@ -94,6 +94,10 @@ CLI 与 Cursor 编辑器**共用** `~/.cursor/mcp.json`。桥接默认 **按消�
 | `MAX_REPLY_CHARS` | 单条钉钉回复最大字符（超长会自动分段） | `3800` |
 | `REPLY_CHUNK_DELAY_MS` | 分段发送间隔（毫秒） | `600` |
 | `REPLY_SAVE_TO_FILE_MIN_CHARS` | 超过该长度另存 `docs/dingtalk-replies/*.md` | `6000` |
+| `DINGTALK_SEND_FILES` | 是否启用 `/file` 发文件 | `true` |
+| `DINGTALK_SEND_VIA_DRIVE` | 优先钉盘群文件（可在线预览）；失败回退机器人附件 | `true` |
+| `DINGTALK_FILE_MAX_BYTES` | 单文件大小上限（字节） | `10485760` |
+| `AUTO_SEND_SAVED_REPLY_FILE` | 超长回复另存后是否自动发到钉钉 | `true` |
 
 **长任务推荐**
 

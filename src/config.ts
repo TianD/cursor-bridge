@@ -99,6 +99,12 @@ const envSchema = z.object({
     .transform((v) => v === "1" || v === "true"),
   /** 钉钉单文件大小上限（字节），官方 media 接口约 10MB */
   DINGTALK_FILE_MAX_BYTES: z.coerce.number().default(10 * 1024 * 1024),
+  /** 优先通过钉盘群文件发送（可在线预览，需开通钉盘/存储相关权限），失败自动回退机器人附件 */
+  DINGTALK_SEND_VIA_DRIVE: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((v) => v === "1" || v === "true"),
   /** Agent 超长回复另存 .md 后，是否自动作为文件发到钉钉 */
   AUTO_SEND_SAVED_REPLY_FILE: z
     .string()
