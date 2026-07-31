@@ -2,7 +2,8 @@
 
 在钉钉中与机器人对话，远程驱动本机 **Cursor Agent** 进行开发，交互方式类似 OpenClaw 的 Channel（如飞书机器人遥控 OpenClaw）。
 
-**完整命令与使用说明见 [docs/](docs/README.md)。**
+**完整命令与使用说明见 [docs/](docs/README.md)。**  
+**在新机器部署常驻运行见 [docs/deploy.md](docs/deploy.md)。**
 
 ## 功能特性
 
